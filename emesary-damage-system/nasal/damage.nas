@@ -3,7 +3,7 @@
 #          if /payload/armament/spectator is 1 and damage off, missile trails, craters, flares,
 #          and missile warnings will be received, but not actual damage.
 #
-# Authors: Nikolai V. Chr., Pinto, Colin Geniet and Richard (with improvement by Onox)
+# Authors: Nikolai V. Chr., Pinto, Colin Geniet, Clash and Richard (with improvement by Onox)
 #
 #
 
@@ -25,6 +25,8 @@ var tacview_supported=getprop("payload/d-config/tacview_supported"); # For aircr
 var m28_auto=getprop("payload/d-config/m28_auto"); # only used by automats
 var mlw_max=getprop("payload/d-config/mlw_max"); #
 var auto_flare_caller = getprop("payload/d-config/auto_flare_caller"); # If damage.nas should detect flare releases, or if function is called from somewhere in aircraft
+var gunsim_hitpoint_multiplier = getprop("payload/d-config/gunsim_hitpoint_multiplier") or 1; # If the plane is bigger and stronger, scales the hitpoints accordingly for gunsim
+var gunsim_custom_damage_path = getprop("payload/d-config/gunsim_custom_damage_path") or nil; # If the aircraft handles damage config on it's own, use that instead of generic gunsim damage handling
 ############################################################################################################################
 
 var preAlphaKey = "ABC";# for hash keys that could start with number, which is not allowed.
@@ -252,6 +254,48 @@ for(var myid = 0;myid<size(k);myid+=1) {
     return;
   }
 }
+
+# Gunsim hitpoints
+var stdHitpointsGunsim = {};
+
+var resetHitpointsGunsim = func {
+  # Default values for all planes that may be refined over time. Multiplied by gunsim_hitpoint_multiplier to account for different size planes/armor
+  # Standard hits needed to destroy hitbox based off of 20mm cannon rounds (M61A1)
+  var stdDamageGunsim = id2shell[9][1] * gunsim_hitpoint_multiplier;
+
+  # hitpoints is how many hits it takes to destroy a specific hitbox, if the damage from the shell is 0.03 (20mm M61A1)
+  stdHitpointsGunsim = {
+    "electric":       {"hitpoints": (5 * stdDamageGunsim), "damage": {"failmgr": ["systems/electrical", "systems/pitot", "systems/static", "systems/vacuum"], "chance": [0.75, 0.15, 0.15, 0.15]}, "trigger": 0, "hitboxnum": 0}, # All of the electrical systems in the plane, including redundancies
+    "radar":          {"hitpoints": (3 * stdDamageGunsim), "damage": {"failmgr": ["instrumentation/rwr"]}, "trigger": 0, "hitboxnum": 1},
+    "engine1":        {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["engines/engine"], "engnum": 0}, "trigger": 0, "hitboxnum": 2}, # If there is only 1 engine, only the engine1 is used.
+    "engine2":        {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["engines/engine[1]"], "engnum": 1}, "trigger": 0, "hitboxnum": 3},
+    "engine3":        {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["engines/engine[2]"], "engnum": 2}, "trigger": 0, "hitboxnum": 4},
+    "engine4":        {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["engines/engine[3]"], "engnum": 3}, "trigger": 0, "hitboxnum": 5},
+    "lWing":          {"hitpoints": (6 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/aileron"]}, "trigger": 0, "hitboxnum": 6}, # Wings fail ailerons
+    "rWing":          {"hitpoints": (6 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/aileron"]}, "trigger": 0, "hitboxnum": 7}, # Wings fail ailerons
+    "lTail":          {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/rudder"], "chance": [0.18]}, "trigger": 0, "hitboxnum": 8}, # If a plane has only 1 tail, only the left tail is used (lTailHitbox in the hitbox file)
+    "rTail":          {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/rudder"], "chance": [0.18]}, "trigger": 0, "hitboxnum": 9},
+    "lAileron":       {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/aileron"]}, "trigger": 0, "hitboxnum": 10}, # Less than elev, since they are usually much smaller
+    "rAileron":       {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/aileron"]}, "trigger": 0, "hitboxnum": 11}, # Less than elev, since they are usually much smaller
+    "lRudder":        {"hitpoints": (1 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/rudder"]}, "trigger": 0, "hitboxnum": 12}, # If a plane has only 1 rudder, only the left rudder is used (lRudderHitbox in hitbox file)
+    "rRudder":        {"hitpoints": (1 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/rudder"]}, "trigger": 0, "hitboxnum": 13},
+    "lElev":          {"hitpoints": (3 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/elevator"]}, "trigger": 0, "hitboxnum": 14},
+    "rElev":          {"hitpoints": (3 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/elevator"]}, "trigger": 0, "hitboxnum": 15},
+    "lFlap":          {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/flaps"]}, "trigger": 0, "hitboxnum": 16},
+    "rFlap":          {"hitpoints": (2 * stdDamageGunsim), "damage": {"failmgr": ["controls/flight/flaps"]}, "trigger": 0, "hitboxnum": 17},
+    "nGear":          {"hitpoints": (1 * stdDamageGunsim), "damage": {"failmgr": ["controls/gear"]}, "trigger": 0, "hitboxnum": 18}, # Nose gear
+    "lGear":          {"hitpoints": (1 * stdDamageGunsim), "damage": {"failmgr": ["controls/gear"]}, "trigger": 0, "hitboxnum": 19}, # Left main gear
+    "rGear":          {"hitpoints": (1 * stdDamageGunsim), "damage": {"failmgr": ["controls/gear"]}, "trigger": 0, "hitboxnum": 20}, # Right main gear
+    "pilot":          {"hitpoints": 0.001, "damage": {"failmgr": ["controls/flight/elevator", "controls/flight/aileron", "controls/flight/rudder", "controls/flight/flaps", "controls/gear"]}, "trigger": 0, "hitboxnum": 21} # Always one hit to kill the pilot, no matter the munition
+  };
+}
+
+# Init hitpoints
+resetHitpointsGunsim();
+
+# Get normal hitpoint values
+var normHitpointsGunsim = {};
+foreach (var system; keys(stdHitpointsGunsim)) { normHitpointsGunsim[system] = stdHitpointsGunsim[system].hitpoints };
 
 var crater_model0 = getprop("payload/armament/models") ~ "crater_small.xml";
 var crater_model1 = getprop("payload/armament/models") ~ "crater_big.xml";
@@ -516,7 +560,8 @@ var DamageRecipient =
                     if (notification.RemoteCallsign == callsign and getprop("payload/armament/msg") == 1) {
                         #damage enabled and were getting hit
                         
-                        if (notification.SecondaryKind < 0 and notification.SecondaryKind >= -40 and hitable_by_cannon) {
+                        # notification.bearing is 0 if it was not sent with gunsim
+                        if (notification.SecondaryKind < 0 and notification.SecondaryKind >= -40 and hitable_by_cannon and notification.Bearing == 0) {
                             # cannon hit
                             if (m28_auto) mig28.engagedBy(notification.Callsign, 0);
                             var probability = id2shell[-1*notification.SecondaryKind-1][1];
@@ -531,6 +576,20 @@ var DamageRecipient =
                                 printf("Took %.1f%% x %2d damage from %s! %s systems was hit.", probability*100, hit_count, typ, damaged_sys);
                                 damageLog.push(sprintf("%s hit you with %d %s.", notification.Callsign, hit_count, typ));
                                 nearby_explosion();
+                            }
+                        # notification.bearing is >0 if it was sent with gunsim
+                        } elsif (notification.SecondaryKind < 0 and hitable_by_cannon and notification.Bearing > 0) {
+                            var typ = id2shell[-1*notification.SecondaryKind-1][2];
+                            var hit_count = notification.Distance;
+
+                            # This is what is created from gunsim
+                            var hit_hitboxnum = notification.RelativeAltitude;
+
+                            if (hit_count != nil) {
+                              damageLog.push(sprintf("%s hit you on hitbox #%d with %d %s.", notification.Callsign, hit_hitboxnum, hit_count, typ));
+
+                              fail_gunsimSystems(typ, hit_hitboxnum, hit_count);
+                              nearby_explosion();
                             }
                         } elsif (notification.SecondaryKind > 20 or notification.SecondaryKind < -40) {
                             # its a warhead
@@ -1216,6 +1275,108 @@ var fail_systems = func (probability, factor = 100) {#this factor needs tuning a
       return failed;
     }
 };
+
+var failYAsimEng = func(engnum) {
+  # Check if already damaged
+  if (globals["yasim_list" ~ (engnum+2)] == nil) {
+    # fail  yasim:
+    setprop("sim/model/uh1/state",0);
+    setprop("controls/engines/engine["~engnum~"]/magnetos", 0);
+    setprop("controls/engines/engine["~engnum~"]/cutoff", 1);
+    setprop("controls/engines/engine["~engnum~"]/on-fire", 1);
+    #set a listener so that if a restart is attempted, it'll fail.
+
+    if (engnum == 0) {
+      yasim_list = setlistener("sim/model/uh1/state",func {setprop("sim/model/uh1/state",0);});
+    }
+
+    globals["yasim_list" ~ (engnum+2)] = setlistener("controls/engines/engine["~engnum~"]/cutoff",func {setprop("controls/engines/engine["~engnum~"]/cutoff",1);});
+  }
+}
+
+var defaultGunsimDamageControl = func(stdHitpointsGunsim) {
+  # Find our plane type
+  var planeNode = props.globals.getNode("/sim/model/path");
+  var plane = getModel(planeNode);
+
+  foreach (var system; keys(stdHitpointsGunsim)) {
+    var sys = stdHitpointsGunsim[system];
+
+    if (sys.hitpoints <= sys.trigger and contains(sys.damage, "failmgr")) {
+      var failNum = 0;
+      foreach (var failure; sys.damage.failmgr) {
+        # If there is a random, randomify
+        if (contains(sys.damage, "chance")) {
+          if (rand() < sys.damage.chance[failNum]) {
+            call(FailureMgr.set_failure_level, [failure, 1]);
+          }
+        }
+        else {
+          call(FailureMgr.set_failure_level, [failure, 1]);
+        }
+
+        failNum += 1;
+      }
+      if (contains(sys.damage, "engnum") and getprop("sim/flight-model") == "yasim" and sys.damage.engnum < gundb.gunsimDatabase[plane].numEngines) {
+        failYAsimEng(sys.damage.engnum);
+      }
+    }
+  }
+}
+
+# Applies damage hitcount times for gunsim
+var fail_gunsimSystems = func(typ, hitboxnum, hitcount) {
+  # Order of systems in the hitbox file:
+  #  0 - Cockpit
+  #  1 - Radar
+  #  2 - Engine 1
+  #  3 - Engine 2
+  #  4 - Engine 3
+  #  5 - Engine 4
+  #  6 - Left wing
+  #  7 - Right wing
+  #  8 - Left tail
+  #  9 - Right tail
+  # 10 - Left aileron
+  # 11 - Right aileron
+  # 12 - Left rudder
+  # 13 - Right rudder
+  # 14 - Left elevator
+  # 15 - Right elevator
+  # 16 - Left flap
+  # 17 - Right flap
+  # 18 - Nose gear
+  # 19 - Left main gear
+  # 20 - Right main gear
+  # 21 - Pilot
+  var failure_modes = FailureMgr._failmgr.failure_modes;
+  var mode_list = keys(failure_modes);
+
+  var shellDamage = shells[typ][1];
+
+  # Loop for every hit
+  for (var i = 0; i < hitcount; i += 1) {
+    foreach (var system; keys(stdHitpointsGunsim)) {
+      if (hitboxnum == stdHitpointsGunsim[system].hitboxnum) {
+        stdHitpointsGunsim[system].hitpoints -= shellDamage;
+        break;
+      }
+    }
+  }
+
+  if (gunsim_custom_damage_path == nil or gunsim_custom_damage_path == "") {
+    # Fail systems
+    defaultGunsimDamageControl(stdHitpointsGunsim);
+  }
+  # User has created their own failure function
+  else {
+    # Required damage function name: gunsimDamageControl()
+    # Required arguments: stdHitpointsGunsim
+    var namespace = globals[gunsim_custom_damage_path];
+    call(namespace["gunsimDamageControl"], [stdHitpointsGunsim], namespace);
+  }
+}
+
 var yasim_list = nil;
 var yasim_list2 = nil;
 var yasim_list3 = nil;
@@ -1239,6 +1400,17 @@ var repairYasim = func {
     foreach(var failure_mode_id; mode_list) {
       FailureMgr.set_failure_level(failure_mode_id, 0);
     }
+
+    resetHitpointsGunsim();
+
+  # User has created their own repair function to repair custom damage.
+  # Requires the same namespace as the custom damage function
+  if (gunsim_custom_damage_path != nil and gunsim_custom_damage_path != "") {
+    # Required damage function name: gunsimRepairControl()
+    # Required arguments: none
+    var namespace = globals[gunsim_custom_damage_path];
+    call(namespace["gunsimRepairControl"], nil, namespace);
+  }
 }
 
 var setupYasimEngines = func {
@@ -1573,6 +1745,17 @@ var re_init = func (node) {
             sta[0] = geo.put_model(crater_model2, sta[1], sta[2], sta[3], sta[4]);
         }
     }
+  }
+
+  resetHitpointsGunsim();
+
+  # User has created their own repair function to repair custom damage.
+  # Requires the same namespace as the custom damage function
+  if (gunsim_custom_damage_path != nil and gunsim_custom_damage_path != "") {
+    # Required damage function name: gunsimRepairControl()
+    # Required arguments: none
+    var namespace = globals[gunsim_custom_damage_path];
+    call(namespace["gunsimRepairControl"], nil, namespace);
   }
 }
 

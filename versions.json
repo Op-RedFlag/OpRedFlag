@@ -1,4 +1,20 @@
 {
+  "gunsim": {
+    "version": "1.0.0",
+    "path": "emesary-damage-system/nasal/gunsim.nas"
+  },
+  "gunsim-database": {
+    "version": "1.0.0",
+    "path": "emesary-damage-system/nasal/gunsimDatabase.nas"
+  },
+  "hitbox-calc": {
+    "version": "1.0.0",
+    "path": "emesary-damage-system/nasal/hitboxCalc.nas"
+  },
+  "f22-hitbox": {
+    "version": "1.0.0",
+    "path": "emesary-damage-system/hitboxes/f22.hitbox"
+  },
   "vector": {
     "version": "2.0.3",
     "path": "emesary-damage-system/nasal/vector.nas"
@@ -16,7 +32,7 @@
     "path": "radar/radar-system-database.nas"
   },
   "damage": {
-    "version": "1.4.14",
+    "version": "1.5.14",
     "path": "emesary-damage-system/nasal/damage.nas"
   },
   "iff": {

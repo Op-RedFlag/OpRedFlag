@@ -44,12 +44,48 @@ And these to /payload/d-config: (remember to adjust those that need, see comment
         <m28_auto type="bool">false</m28_auto>
         <mlw_max type="double">0</mlw_max>
         <auto_flare_caller type="bool">false</auto_flare_caller>
+        <gunsim_hitpoint_multiplier>1</gunsim_hitpoint_multiplier>
+        <gunsim_custom_damage_path></gunsim_custom_damage_path>
+
+If needed, create a guns.xml file in the aircraft's Models folder that contains information about specific guns on your aircraft.
+It would follow this convention:
+        <gun-name>
+            <name>damage.nas ord type</name>                                <!-- They type of ordinance to match with damage.nas -->
+            
+            <!-- Aero -->
+            <velocity>initial-velocity</velocity>                           <!-- In Meters/sec -->
+            <weight>weight-kg</weight>                                      <!-- In Kg -->
+            <area>frontal-area-m2</area>                                    <!-- Area in M^2 -->
+            <cd>drag-coef</cd>                                              <!-- Coefficient of drag -->
+            
+            <!-- Tracers -->                                
+            <tracerfreq>my-tracer-freq</tracerfreq>                         <!-- Show a tracer model every # of bullets. (0 for no tracers) -->
+            
+            <!-- Positioning -->                                
+            <gunpitch>2</gunpitch>                                          <!-- The pitch of the gun in degrees -->
+            <offsetx>my-position-x</offsetx>                                <!-- Offset from aircraft origin in m of the gun -->
+            <offsety>my-position-y</offsety>                                <!-- Offset from aircraft origin in m of the gun -->
+            <offsetz>my-position-z</offsetz>                                <!-- Offset from aircraft origin in m of the gun -->
+
+            <!-- Misc -->                               
+            <delay>my-delay</delay>                                         <!-- The delay in seconds between firing bullets -->
+
+            <!-- Paths -->              
+            <trigger>gun-trigger-property</trigger>                         <!-- The property that fires when the gun is shot -->
+            <modelpath>tracer-model-file.xml</modelpath>                    <!-- The path of the tracer model -->
+            <hitpath>explosion-model-file.xml</hitpath>                     <!-- The path of the model that shows when you hit the target -->
+        </gun-name>
+
+    If added, this would also require adding `<guns include="Models/guns.xml"/>`
 
 Copy files in and enable them
 =============================
 Copy ArmamentNotification.nas, GeoBridgedTransmitter.nas and damage.nas to the Nasal folder in your aircraft.
 Add ArmamentNotification.nas and GeoBridgedTransmitter.nas into namespace 'notifications' in the <nasal> section of the set file.
 Add damage.nas to namespace 'damage' in the <nasal> section of the set file.
+Add gunsim.nas to namespace 'gunsim' in the <nasal> section of the set file.
+Add gunsimDatabase.nas to namespace 'gundb' in the <nasal> section of the set file.
+Add hitboxCalc.nas to namespace 'hitbox' in the <nasal> section of the set file.
 The files in the models folder should be added into the folder listed in /payload/armament/models
 The event-log.xml should be placed in the gui/dialogs folder in your aircraft.
 
@@ -92,6 +128,8 @@ So the BOTTOM of a minimal -set file for an aircraft called 'myAircraft' could l
             <m28_auto type="bool">false</m28_auto>
             <mlw_max type="double">0</mlw_max>
             <auto_flare_caller type="bool">false</auto_flare_caller>
+            <gunsim_hitpoint_multiplier>1</gunsim_hitpoint_multiplier>
+			<gunsim_custom_damage_path></gunsim_custom_damage_path>
         </d-config>
         <armament>
             <enable-craters type="bool">true</enable-craters>
@@ -112,9 +150,18 @@ So the BOTTOM of a minimal -set file for an aircraft called 'myAircraft' could l
             <file>Aircraft/myAircraft/Nasal/ArmamentNotification.nas</file>
             <file>Aircraft/myAircraft/Nasal/GeoBridgedTransmitter.nas</file>
         </notifications>
+        <gundb>
+            <file>Aircraft/myAircraft/Nasal/gunsimDatabase.nas</file>
+        </gundb>
         <damage>
             <file>Aircraft/myAircraft/Nasal/damage.nas</file>
         </damage>
+        <hitbox>
+            <file>Aircraft/myAircraft/Nasal/hitboxCalc.nas</file>
+        </hitbox>
+        <gunsim>
+            <file>Aircraft/myAircraft/Nasal/gunsim.nas</file>
+        </gunsim>
     </nasal>
 
 </PropertyList>
